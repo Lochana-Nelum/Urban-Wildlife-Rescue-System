@@ -78,4 +78,14 @@ public class RescueCoordinator {
     public void updateIncidentStatus (String incidentId, String status){
         incidentManager.updateIncidentStatus(incidentId, status);
     }
+
+    // Generate pending incident report
+    public void generatePendingReport(String outputFile) {
+        incidentManager.generatePendingReport(outputFile);
+    }
+
+    // Generate completed incident report
+    public void generateCompletedReport(String outputFile) {
+        incidentManager.generateCompletedReport(outputFile);
+    }
 }
