@@ -7,6 +7,9 @@ import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 
 public class FileManager {
 
@@ -109,21 +112,43 @@ public class FileManager {
     // Save incident statuses
     public synchronized void saveStatuses(Map<String, String> statuses) {
 
-        try (BufferedWriter writer = new BufferedWriter(
-                new FileWriter(STATUS_FILE))) {
+        if (statuses == null) {
+            throw new IllegalArgumentException(
+                    "Statuses cannot be null");
+        }
 
-            for (Map.Entry<String, String> entry : statuses.entrySet()) {
+        Path filePath = Path.of(STATUS_FILE).toAbsolutePath();
 
-                List<String> values = new ArrayList<>();
-                values.add(entry.getKey());
-                values.add(entry.getValue());
+        try {
+            // Create parent directory if necessary
+            Path parentDirectory = filePath.getParent();
 
-                writer.write(toCsv(values));
-                writer.newLine();
+            if (parentDirectory != null) {
+                Files.createDirectories(parentDirectory);
+            }
+
+            // Write statuses to CSV
+            try (BufferedWriter writer = Files.newBufferedWriter(
+                    filePath,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE)) {
+
+                for (Map.Entry<String, String> entry : statuses.entrySet()) {
+
+                    List<String> values = new ArrayList<>();
+
+                    values.add(entry.getKey());
+                    values.add(entry.getValue());
+
+                    writer.write(toCsv(values));
+                    writer.newLine();
+                }
             }
 
         } catch (IOException e) {
-            throw new RuntimeException("Unable to save statuses", e);
+            throw new RuntimeException(
+                    "Unable to save statuses to: " + filePath, e);
         }
     }
 

@@ -48,6 +48,9 @@ public class IncidentManager {
         this.incidentCounter = new AtomicInteger(1);
         this.fileManager = new FileManager();
 
+        // Load previously saved statuses first
+        fileManager.loadStatuses(incidentStatuses);
+
         // Load previously saved incidents
         loadExistingIncidents();
     }
@@ -72,8 +75,11 @@ public class IncidentManager {
 
             incidentPriorities.put(incidentId, priority);
 
-            // Loaded incidents need reassignment
-            incidentStatuses.put(incidentId, "Pending Assignment");
+            // Add default status only if no saved status exists
+            incidentStatuses.putIfAbsent(
+                    incidentId,
+                    "Pending Assignment"
+            );
 
             // Find the highest existing incident number
             try {
@@ -162,6 +168,9 @@ public class IncidentManager {
             incidentStatuses.put(incidentId, "Pending Assignment");
         }
 
+        //save updated statuses
+        fileManager.saveStatuses(incidentStatuses);
+
         return incident;
     }
 
@@ -216,6 +225,9 @@ public class IncidentManager {
         }
 
         incidentStatuses.put(incidentId, newStatus);
+
+        //save updated statuses
+        fileManager.saveStatuses(incidentStatuses);
     }
 
     // Get pending incidents
