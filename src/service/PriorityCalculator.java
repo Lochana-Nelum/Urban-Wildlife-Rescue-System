@@ -27,9 +27,17 @@ public class PriorityCalculator {
 
         condition = condition.toLowerCase(Locale.ROOT);
 
+        String environmentalRisk = incident.getEnvironmentalRisk();
+
+        if (environmentalRisk == null) {
+            throw new IllegalArgumentException("Environmental risk is required");
+        }
+
+        environmentalRisk = environmentalRisk.toLowerCase(Locale.ROOT);
+
         int numberOfAnimals = animal.getNumberOfAnimals();
 
-        // Critical priority
+        // CRITICAL PRIORITY
         if (incident.isImmediateDanger()
                 || condition.contains("critical")
                 || condition.contains("severe")) {
@@ -37,23 +45,25 @@ public class PriorityCalculator {
             return "Critical";
         }
 
-        // High priority
-        if (condition.contains("injured")
+        // HIGH PRIORITY
+        if (environmentalRisk.equals("high")
+                || condition.contains("injured")
                 || condition.contains("trapped")
                 || numberOfAnimals >= 5) {
 
             return "High";
         }
 
-        // Medium priority
-        if (condition.contains("sick")
+        // MEDIUM PRIORITY
+        if (environmentalRisk.equals("medium")
+                || condition.contains("sick")
                 || condition.contains("weak")
                 || condition.contains("displaced")) {
 
             return "Medium";
         }
 
-        // Low priority
+        // LOW PRIORITY
         return "Low";
     }
 }

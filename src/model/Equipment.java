@@ -20,7 +20,7 @@ public class Equipment {
         }
 
         if (quantity < 0){
-            throw new IllegalArgumentException("Quantity is required");
+            throw new IllegalArgumentException("Equipment quantity cannot be negative");
         }
 
         this.equipmentId = equipmentId;
@@ -58,6 +58,14 @@ public class Equipment {
 
     public void setAvailable(boolean available) {
         this.available = available;
+    }
+
+    public void setQuantity(int quantity) {
+        if (quantity < 0) {
+            throw new IllegalArgumentException("Equipment quantity cannot be negative");
+        }
+
+        this.quantity = quantity;
     }
 
 }

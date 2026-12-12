@@ -8,40 +8,81 @@ public class RescueIncident {
     private boolean immediateDanger;
     private String description;
     private String reporterContact;
+    private String environmentalRisk;
 
-    public RescueIncident(String incidentId, Animal animal, String location, boolean immediateDanger, String description, String reporterContact) {
+    // Original constructor (six parameters)
+    // Default environmental risk is Low
+    public RescueIncident(
+            String incidentId,
+            Animal animal,
+            String location,
+            boolean immediateDanger,
+            String description,
+            String reporterContact) {
 
-        //validate  incident ID
+        this(
+                incidentId,
+                animal,
+                location,
+                immediateDanger,
+                description,
+                reporterContact,
+                "Low"
+        );
+    }
+
+    // New constructor (seven parameters)
+    public RescueIncident(
+            String incidentId,
+            Animal animal,
+            String location,
+            boolean immediateDanger,
+            String description,
+            String reporterContact,
+            String environmentalRisk) {
+
+        // Validate incident ID
         if (incidentId == null || incidentId.trim().isEmpty()) {
-            throw new IllegalArgumentException("incidentId cannot be empty");
+            throw new IllegalArgumentException("Incident ID cannot be empty");
         }
 
-        //validate animal details
+        // Validate animal details
         if (animal == null) {
-            throw new IllegalArgumentException("animal details are Required");
+            throw new IllegalArgumentException("Animal details are required");
         }
 
-        //validate location
+        // Validate location
         if (location == null || location.trim().isEmpty()) {
-            throw new IllegalArgumentException("location details are Required");
+            throw new IllegalArgumentException("Location details are required");
         }
 
-        //validate reporter contact
+        // Validate reporter contact
         if (reporterContact == null || reporterContact.trim().isEmpty()) {
-            throw new IllegalArgumentException("reporterContact details are Required");
+            throw new IllegalArgumentException("Reporter contact is required");
         }
 
-        //Assign values to class attributes
+        // Validate environmental risk
+        if (environmentalRisk == null ||
+                !(environmentalRisk.equalsIgnoreCase("High")
+                        || environmentalRisk.equalsIgnoreCase("Medium")
+                        || environmentalRisk.equalsIgnoreCase("Low"))) {
+
+            throw new IllegalArgumentException(
+                    "Environmental risk must be High, Medium or Low"
+            );
+        }
+
+        // Assign values to class attributes
         this.incidentId = incidentId;
         this.animal = animal;
         this.location = location;
         this.immediateDanger = immediateDanger;
         this.description = description;
         this.reporterContact = reporterContact;
-
+        this.environmentalRisk = environmentalRisk;
     }
 
-    //Getters
+    // Getters
     public String getIncidentId() {
         return incidentId;
     }
@@ -66,11 +107,16 @@ public class RescueIncident {
         return reporterContact;
     }
 
-    //Setters
+    public String getEnvironmentalRisk() {
+        return environmentalRisk;
+    }
+
+    // Setters
     public void setLocation(String location) {
         if (location == null || location.trim().isEmpty()) {
-            throw new IllegalArgumentException("location details are Required");
+            throw new IllegalArgumentException("Location details are required");
         }
+
         this.location = location;
     }
 
@@ -80,15 +126,31 @@ public class RescueIncident {
 
     public void setDescription(String description) {
         if (description == null || description.trim().isEmpty()) {
-            throw new IllegalArgumentException("description details are Required");
+            throw new IllegalArgumentException("Description is required");
         }
+
+        this.description = description;
     }
 
     public void setReporterContact(String reporterContact) {
         if (reporterContact == null || reporterContact.trim().isEmpty()) {
-            throw new IllegalArgumentException("reporterContact details are Required");
+            throw new IllegalArgumentException("Reporter contact is required");
         }
+
         this.reporterContact = reporterContact;
     }
 
+    public void setEnvironmentalRisk(String environmentalRisk) {
+        if (environmentalRisk == null ||
+                !(environmentalRisk.equalsIgnoreCase("High")
+                        || environmentalRisk.equalsIgnoreCase("Medium")
+                        || environmentalRisk.equalsIgnoreCase("Low"))) {
+
+            throw new IllegalArgumentException(
+                    "Environmental risk must be High, Medium or Low"
+            );
+        }
+
+        this.environmentalRisk = environmentalRisk;
+    }
 }
