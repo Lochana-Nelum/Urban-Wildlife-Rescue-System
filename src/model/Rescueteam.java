@@ -7,15 +7,15 @@ public class Rescueteam {
 
     private String teamId;
     private String teamName;
-    private List <String> teamMembers;
-    private List <String> animalCategories;
-    private List <String> skills;
-    private List <Equipment> equipment;
+    private List<String> teamMembers;
+    private List<String> animalCategories;
+    private List<String> skills;
+    private List<Equipment> equipment;
     private String status;
     private int maxSimultaneousIncidents;
     private int currentWorkload;
 
-    //Constructor
+    // Constructor
     public Rescueteam(String teamId, String teamName,
                       List<String> teamMembers,
                       List<String> animalCategories,
@@ -24,7 +24,7 @@ public class Rescueteam {
                       String status,
                       int maxSimultaneousIncidents) {
 
-        if (teamId ==null || teamId.trim().isEmpty()) {
+        if (teamId == null || teamId.trim().isEmpty()) {
             throw new IllegalArgumentException("Team ID cannot be empty");
         }
 
@@ -33,7 +33,8 @@ public class Rescueteam {
         }
 
         if (maxSimultaneousIncidents <= 0) {
-            throw new IllegalArgumentException("Max Simultaneous Incidents cannot be zero or negative");
+            throw new IllegalArgumentException(
+                    "Max Simultaneous Incidents cannot be zero or negative");
         }
 
         if (teamMembers == null || teamMembers.isEmpty()) {
@@ -59,7 +60,7 @@ public class Rescueteam {
         this.currentWorkload = 0;
     }
 
-    //Getters
+    // Getters
     public String getTeamId() {
         return teamId;
     }
@@ -80,7 +81,7 @@ public class Rescueteam {
         return new ArrayList<>(skills);
     }
 
-    public List<Equipment> getEquipment(){
+    public List<Equipment> getEquipment() {
         return new ArrayList<>(equipment);
     }
 
@@ -96,42 +97,44 @@ public class Rescueteam {
         return currentWorkload;
     }
 
-    //Setters
+    // Setters
     public void setStatus(String status) {
-        if (status == null || status.trim().isEmpty()){
+        if (status == null || status.trim().isEmpty()) {
             throw new IllegalArgumentException("Status cannot be empty");
         }
+
         this.status = status;
     }
 
-    public void serCurrentWorkload(int currentWorkload) {
+    public void setCurrentWorkload(int currentWorkload) {
         if (currentWorkload < 0 ||
                 currentWorkload > maxSimultaneousIncidents) {
-            throw new IllegalArgumentException("Current Workload cannot be less than 0");
+            throw new IllegalArgumentException(
+                    "Current workload must be between 0 and maximum simultaneous incidents");
         }
+
         this.currentWorkload = currentWorkload;
     }
 
-    //check team availability
+    // Check team availability
     public boolean isAvailable() {
         return status.equalsIgnoreCase("Available")
-            && currentWorkload < maxSimultaneousIncidents;
+                && currentWorkload < maxSimultaneousIncidents;
     }
 
-    //Add an incident to the team's workload
-    public void assignIncident(){
+    // Add an incident to the team's workload
+    public void assignIncident() {
         if (!isAvailable()) {
             throw new IllegalStateException("Team is not available");
         }
+
         currentWorkload++;
     }
 
     // Complete an incident
     public void completeIncident() {
-
         if (currentWorkload <= 0) {
-            throw new IllegalStateException(
-                    "No active incidents to complete");
+            throw new IllegalStateException("No active incidents to complete");
         }
 
         currentWorkload--;
