@@ -1,5 +1,8 @@
 package model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class RescueIncident {
 
     private String incidentId;
@@ -10,8 +13,10 @@ public class RescueIncident {
     private String reporterContact;
     private String environmentalRisk;
 
-    // Original constructor (six parameters)
-    // Default environmental risk is Low
+    private List<String> requiredSkills;
+    private List<String> requiredEquipment;
+
+    // Original six-parameter constructor
     public RescueIncident(
             String incidentId,
             Animal animal,
@@ -27,11 +32,13 @@ public class RescueIncident {
                 immediateDanger,
                 description,
                 reporterContact,
-                "Low"
+                "Low",
+                new ArrayList<>(),
+                new ArrayList<>()
         );
     }
 
-    // New constructor (seven parameters)
+    // Seven-parameter constructor
     public RescueIncident(
             String incidentId,
             Animal animal,
@@ -41,27 +48,47 @@ public class RescueIncident {
             String reporterContact,
             String environmentalRisk) {
 
-        // Validate incident ID
+        this(
+                incidentId,
+                animal,
+                location,
+                immediateDanger,
+                description,
+                reporterContact,
+                environmentalRisk,
+                new ArrayList<>(),
+                new ArrayList<>()
+        );
+    }
+
+    // Nine-parameter constructor
+    public RescueIncident(
+            String incidentId,
+            Animal animal,
+            String location,
+            boolean immediateDanger,
+            String description,
+            String reporterContact,
+            String environmentalRisk,
+            List<String> requiredSkills,
+            List<String> requiredEquipment) {
+
         if (incidentId == null || incidentId.trim().isEmpty()) {
             throw new IllegalArgumentException("Incident ID cannot be empty");
         }
 
-        // Validate animal details
         if (animal == null) {
             throw new IllegalArgumentException("Animal details are required");
         }
 
-        // Validate location
         if (location == null || location.trim().isEmpty()) {
             throw new IllegalArgumentException("Location details are required");
         }
 
-        // Validate reporter contact
         if (reporterContact == null || reporterContact.trim().isEmpty()) {
             throw new IllegalArgumentException("Reporter contact is required");
         }
 
-        // Validate environmental risk
         if (environmentalRisk == null ||
                 !(environmentalRisk.equalsIgnoreCase("High")
                         || environmentalRisk.equalsIgnoreCase("Medium")
@@ -72,7 +99,14 @@ public class RescueIncident {
             );
         }
 
-        // Assign values to class attributes
+        if (requiredSkills == null) {
+            throw new IllegalArgumentException("Required skills cannot be null");
+        }
+
+        if (requiredEquipment == null) {
+            throw new IllegalArgumentException("Required equipment cannot be null");
+        }
+
         this.incidentId = incidentId;
         this.animal = animal;
         this.location = location;
@@ -80,9 +114,14 @@ public class RescueIncident {
         this.description = description;
         this.reporterContact = reporterContact;
         this.environmentalRisk = environmentalRisk;
+
+        // Defensive copying
+        this.requiredSkills = new ArrayList<>(requiredSkills);
+        this.requiredEquipment = new ArrayList<>(requiredEquipment);
     }
 
     // Getters
+
     public String getIncidentId() {
         return incidentId;
     }
@@ -111,7 +150,16 @@ public class RescueIncident {
         return environmentalRisk;
     }
 
+    public List<String> getRequiredSkills() {
+        return new ArrayList<>(requiredSkills);
+    }
+
+    public List<String> getRequiredEquipment() {
+        return new ArrayList<>(requiredEquipment);
+    }
+
     // Setters
+
     public void setLocation(String location) {
         if (location == null || location.trim().isEmpty()) {
             throw new IllegalArgumentException("Location details are required");
@@ -152,5 +200,21 @@ public class RescueIncident {
         }
 
         this.environmentalRisk = environmentalRisk;
+    }
+
+    public void setRequiredSkills(List<String> requiredSkills) {
+        if (requiredSkills == null) {
+            throw new IllegalArgumentException("Required skills cannot be null");
+        }
+
+        this.requiredSkills = new ArrayList<>(requiredSkills);
+    }
+
+    public void setRequiredEquipment(List<String> requiredEquipment) {
+        if (requiredEquipment == null) {
+            throw new IllegalArgumentException("Required equipment cannot be null");
+        }
+
+        this.requiredEquipment = new ArrayList<>(requiredEquipment);
     }
 }

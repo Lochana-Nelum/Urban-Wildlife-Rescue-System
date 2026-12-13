@@ -1,8 +1,8 @@
 package app;
 
 import manager.IncidentManager;
-import model.RescueIncident;
 import model.Rescueteam;
+import model.RescueIncident;
 
 import java.util.Collections;
 import java.util.List;

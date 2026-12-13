@@ -1,8 +1,7 @@
 package service;
 
-import model.RescueIncident;
 import model.Animal;
-
+import model.RescueIncident;
 import java.util.Locale;
 
 public class PriorityCalculator {

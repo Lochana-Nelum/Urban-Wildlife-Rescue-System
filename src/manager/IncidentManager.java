@@ -1,119 +1,223 @@
 package manager;
 
 import model.Animal;
-import model.RescueIncident;
 import model.Rescueteam;
 import service.PriorityCalculator;
 import service.TeamMatcher;
 import persistence.FileManager;
+import model.RescueIncident;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class IncidentManager {
 
-    private List<RescueIncident> incidents;
-    private List<Rescueteam> teams;
+    private final List<RescueIncident> incidents;
+    private final List<Rescueteam> teams;
 
-    private Map<String, String> incidentPriorities;
-    private Map<String, String> incidentStatuses;
-    private Map<String, Rescueteam> assignedTeams;
+    private final Map<String, String> incidentPriorities;
+    private final Map<String, String> incidentStatuses;
+    private final Map<String, Rescueteam> assignedTeams;
 
-    private PriorityCalculator priorityCalculator;
-    private TeamMatcher teamMatcher;
-
-    private AtomicInteger incidentCounter;
-    private FileManager fileManager;
+    private final PriorityCalculator priorityCalculator;
+    private final TeamMatcher teamMatcher;
+    private final AtomicInteger incidentCounter;
+    private final FileManager fileManager;
 
     // Constructor
-    public IncidentManager(List<Rescueteam> teams) {
+    public IncidentManager(List<Rescueteam> initialTeams) {
 
-        if (teams == null) {
-            throw new IllegalArgumentException("Teams cannot be null");
+        if (initialTeams == null) {
+            throw new IllegalArgumentException(
+                    "Teams cannot be null");
         }
 
-        this.incidents = new ArrayList<>();
-        this.teams = new ArrayList<>(teams);
+        incidents = new ArrayList<>();
+        teams = new ArrayList<>();
 
-        this.incidentPriorities = new HashMap<>();
-        this.incidentStatuses = new HashMap<>();
-        this.assignedTeams = new HashMap<>();
+        incidentPriorities = new HashMap<>();
+        incidentStatuses = new HashMap<>();
+        assignedTeams = new HashMap<>();
 
-        this.priorityCalculator = new PriorityCalculator();
-        this.teamMatcher = new TeamMatcher();
+        priorityCalculator = new PriorityCalculator();
+        teamMatcher = new TeamMatcher();
 
-        this.incidentCounter = new AtomicInteger(1);
-        this.fileManager = new FileManager();
+        incidentCounter = new AtomicInteger(1);
+        fileManager = new FileManager();
 
-        // Load previously saved statuses first
+        // Load previously saved teams
+        List<Rescueteam> savedTeams = fileManager.loadTeams();
+
+        if (!savedTeams.isEmpty()) {
+            teams.addAll(savedTeams);
+        } else {
+            teams.addAll(initialTeams);
+            fileManager.saveTeams(teams);
+        }
+
+        // Reset workloads before restoring active assignments
+        for (Rescueteam team : teams) {
+            team.setCurrentWorkload(0);
+        }
+
+        // Load statuses
         fileManager.loadStatuses(incidentStatuses);
 
-        // Load previously saved incidents
-        loadExistingIncidents();
+        // Load assignments
+        Map<String, String> savedAssignments = new HashMap<>();
+        fileManager.loadAssignments(savedAssignments);
+
+        // Load existing incidents and restore assignments
+        loadExistingIncidents(savedAssignments);
     }
 
-    // Load previously saved incidents from CSV
-    private synchronized void loadExistingIncidents() {
+    // =====================================================
+    // DATA RESTORATION
+    // =====================================================
+
+    private synchronized void loadExistingIncidents(
+            Map<String, String> savedAssignments) {
 
         List<RescueIncident> savedIncidents =
                 fileManager.loadIncidents();
 
         int highestId = 0;
 
+        Set<String> validIncidentIds = new HashSet<>();
+
         for (RescueIncident incident : savedIncidents) {
 
-            incidents.add(incident);
+            if (incident == null) {
+                continue;
+            }
 
             String incidentId = incident.getIncidentId();
 
-            // Calculate priority again
-            String priority =
-                    priorityCalculator.calculatePriority(incident);
+            if (incidentId == null
+                    || incidentId.trim().isEmpty()
+                    || !validIncidentIds.add(incidentId)) {
 
-            incidentPriorities.put(incidentId, priority);
+                System.err.println(
+                        "Skipping invalid or duplicate incident ID");
 
-            // Add default status only if no saved status exists
-            incidentStatuses.putIfAbsent(
-                    incidentId,
-                    "Pending Assignment"
-            );
+                continue;
+            }
 
-            // Find the highest existing incident number
             try {
 
-                if (incidentId == null ||
-                        !incidentId.startsWith("INC-")) {
-
+                if (!incidentId.startsWith("INC-")) {
                     throw new IllegalArgumentException(
-                            "Invalid incident ID"
-                    );
+                            "Invalid incident ID");
                 }
 
                 int idNumber = Integer.parseInt(
-                        incidentId.substring(4)
-                );
+                        incidentId.substring(4));
 
-                if (idNumber > highestId) {
-                    highestId = idNumber;
-                }
+                highestId = Math.max(highestId, idNumber);
 
             } catch (IllegalArgumentException e) {
 
                 System.err.println(
-                        "Invalid incident ID: " + incidentId
-                );
+                        "Invalid incident ID: " + incidentId);
+
+                validIncidentIds.remove(incidentId);
+                continue;
             }
+
+            // Calculate priority
+            String priority =
+                    priorityCalculator.calculatePriority(incident);
+
+            incidents.add(incident);
+
+            incidentPriorities.put(incidentId, priority);
+
+            // Restore status
+            incidentStatuses.putIfAbsent(
+                    incidentId,
+                    "Pending Assignment");
         }
 
-        // Continue numbering after the highest saved incident
+        // Continue numbering from the highest saved ID
         incidentCounter.set(highestId + 1);
+
+        // Restore active assignments
+        restoreAssignments(savedAssignments, validIncidentIds);
+
+        // Save restored information
+        fileManager.saveTeams(teams);
+        fileManager.saveStatuses(incidentStatuses);
+        saveAssignmentRecords();
     }
 
-    // Register a new rescue incident
-    public synchronized RescueIncident registerIncident(
+    private void restoreAssignments(
+            Map<String, String> savedAssignments,
+            Set<String> validIncidentIds) {
+
+        for (Map.Entry<String, String> entry :
+                savedAssignments.entrySet()) {
+
+            String incidentId = entry.getKey();
+            String teamId = entry.getValue();
+
+            if (!validIncidentIds.contains(incidentId)) {
+                continue;
+            }
+
+            String status = incidentStatuses.get(incidentId);
+
+            // Completed and pending incidents do not consume workload
+            if (status == null
+                    || status.equalsIgnoreCase("Completed")
+                    || status.equalsIgnoreCase("Pending Assignment")) {
+
+                continue;
+            }
+
+            Rescueteam matchedTeam = findTeamById(teamId);
+
+            if (matchedTeam == null) {
+
+                System.err.println(
+                        "Saved team not found: " + teamId);
+
+                incidentStatuses.put(
+                        incidentId,
+                        "Pending Assignment");
+
+                continue;
+            }
+
+            try {
+
+                matchedTeam.assignIncident();
+
+                assignedTeams.put(incidentId, matchedTeam);
+
+            } catch (IllegalStateException e) {
+
+                System.err.println(
+                        "Unable to restore assignment for "
+                                + incidentId);
+
+                incidentStatuses.put(
+                        incidentId,
+                        "Pending Assignment");
+            }
+        }
+    }
+
+    // =====================================================
+    // INCIDENT REGISTRATION
+    // =====================================================
+
+    // Register incident with default environmental risk
+    public RescueIncident registerIncident(
             Animal animal,
             String location,
             boolean immediateDanger,
@@ -122,11 +226,42 @@ public class IncidentManager {
             List<String> requiredSkills,
             List<String> requiredEquipment) {
 
-        // Generate unique incident ID
+        return registerIncident(
+                animal,
+                location,
+                immediateDanger,
+                description,
+                reporterContact,
+                "Low",
+                requiredSkills,
+                requiredEquipment);
+    }
+
+    // Register incident with environmental risk
+    public RescueIncident registerIncident(
+            Animal animal,
+            String location,
+            boolean immediateDanger,
+            String description,
+            String reporterContact,
+            String environmentalRisk,
+            List<String> requiredSkills,
+            List<String> requiredEquipment) {
+
+        if (animal == null) {
+            throw new IllegalArgumentException(
+                    "Animal details are required");
+        }
+
+        if (requiredSkills == null || requiredEquipment == null) {
+            throw new IllegalArgumentException(
+                    "Required skills and equipment cannot be null");
+        }
+
+        // Generate a unique ID using AtomicInteger
         String incidentId = String.format(
                 "INC-%04d",
-                incidentCounter.getAndIncrement()
-        );
+                incidentCounter.getAndIncrement());
 
         // Create incident
         RescueIncident incident = new RescueIncident(
@@ -135,150 +270,449 @@ public class IncidentManager {
                 location,
                 immediateDanger,
                 description,
-                reporterContact
-        );
+                reporterContact,
+                environmentalRisk,
+                requiredSkills,
+                requiredEquipment);
 
-        // Calculate priority
+        /*
+         * Priority calculation happens outside the synchronized block.
+         * Multiple worker threads can calculate priorities concurrently.
+         */
         String priority =
                 priorityCalculator.calculatePriority(incident);
 
-        // Find suitable rescue team
-        Rescueteam team = teamMatcher.findSuitableTeam(
-                incident,
-                teams,
-                requiredSkills,
-                requiredEquipment
-        );
+        /*
+         * Only the shared data updates and file operations are synchronized.
+         */
+        synchronized (this) {
 
-        // Save incident to CSV
-        fileManager.saveIncident(incident);
+            incidents.add(incident);
 
-        // Store incident information
-        incidents.add(incident);
-        incidentPriorities.put(incidentId, priority);
+            incidentPriorities.put(incidentId, priority);
 
-        // Assign suitable team
-        if (team != null) {
+            incidentStatuses.put(
+                    incidentId,
+                    "Pending Assignment");
 
-            assignedTeams.put(incidentId, team);
-            incidentStatuses.put(incidentId, "Assigned");
+            try {
 
-        } else {
+                fileManager.saveIncident(incident);
+                fileManager.saveStatuses(incidentStatuses);
 
-            incidentStatuses.put(incidentId, "Pending Assignment");
+                return incident;
+
+            } catch (RuntimeException e) {
+
+                // Roll back in-memory changes
+                incidents.remove(incident);
+                incidentPriorities.remove(incidentId);
+                incidentStatuses.remove(incidentId);
+
+                throw e;
+            }
+        }
+    }
+
+    // =====================================================
+    // RESCUE TEAM REGISTRATION
+    // =====================================================
+
+    public synchronized void registerTeam(Rescueteam team) {
+
+        if (team == null) {
+            throw new IllegalArgumentException(
+                    "Rescue team cannot be null");
         }
 
-        //save updated statuses
-        fileManager.saveStatuses(incidentStatuses);
+        if (findTeamById(team.getTeamId()) != null) {
+            throw new IllegalArgumentException(
+                    "Duplicate team ID: " + team.getTeamId());
+        }
 
-        return incident;
+        teams.add(team);
+
+        try {
+
+            fileManager.saveTeams(teams);
+
+        } catch (RuntimeException e) {
+
+            teams.remove(team);
+
+            throw e;
+        }
     }
 
-    // Get all incidents
-    public synchronized List<RescueIncident> getAllIncidents() {
+    // =====================================================
+    // TEAM RECOMMENDATION
+    // =====================================================
 
-        return new ArrayList<>(incidents);
+    /*
+     * Find suitable teams for an incident.
+     *
+     * First, take a safe snapshot of the incident and teams.
+     * Then perform matching outside the synchronized block.
+     */
+    public List<Rescueteam> findSuitableTeams(String incidentId) {
+
+        RescueIncident incident;
+        List<Rescueteam> teamSnapshot;
+
+        synchronized (this) {
+
+            incident = findIncidentById(incidentId);
+
+            if (incident == null) {
+                throw new IllegalArgumentException(
+                        "Incident not found: " + incidentId);
+            }
+
+            if (!"Pending Assignment".equalsIgnoreCase(
+                    incidentStatuses.get(incidentId))) {
+
+                throw new IllegalStateException(
+                        "Only pending incidents can be assigned");
+            }
+
+            teamSnapshot = new ArrayList<>(teams);
+        }
+
+        /*
+         * Team matching happens outside the manager lock.
+         * Multiple team searches can therefore run concurrently.
+         */
+        return teamMatcher.findSuitableTeams(
+                incident,
+                teamSnapshot,
+                incident.getRequiredSkills(),
+                incident.getRequiredEquipment());
     }
 
-    // Get incident priority
-    public synchronized String getIncidentPriority(String incidentId) {
+    // =====================================================
+    // COORDINATOR-CONTROLLED TEAM ASSIGNMENT
+    // =====================================================
 
-        return incidentPriorities.get(incidentId);
+    public synchronized void assignTeam(
+            String incidentId,
+            String teamId) {
+
+        if (incidentId == null || incidentId.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Incident ID is required");
+        }
+
+        if (teamId == null || teamId.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Team ID is required");
+        }
+
+        RescueIncident incident = findIncidentById(incidentId);
+
+        if (incident == null) {
+            throw new IllegalArgumentException(
+                    "Incident not found: " + incidentId);
+        }
+
+        if (!"Pending Assignment".equalsIgnoreCase(
+                incidentStatuses.get(incidentId))) {
+
+            throw new IllegalStateException(
+                    "Incident is not awaiting assignment");
+        }
+
+        // Recheck suitability before assigning
+        List<Rescueteam> suitableTeams = findSuitableTeams(incidentId);
+
+        Rescueteam selectedTeam = null;
+
+        for (Rescueteam team : suitableTeams) {
+
+            if (team.getTeamId().equalsIgnoreCase(teamId.trim())) {
+                selectedTeam = team;
+                break;
+            }
+        }
+
+        if (selectedTeam == null) {
+            throw new IllegalArgumentException(
+                    "Selected team is unavailable or does not meet "
+                            + "the incident requirements");
+        }
+
+        String previousStatus = incidentStatuses.get(incidentId);
+
+        // Assign workload
+        selectedTeam.assignIncident();
+
+        // Update in-memory records
+        assignedTeams.put(incidentId, selectedTeam);
+
+        incidentStatuses.put(incidentId, "Assigned");
+
+        try {
+
+            saveAssignmentRecords();
+
+            fileManager.saveStatuses(incidentStatuses);
+
+            fileManager.saveTeams(teams);
+
+        } catch (RuntimeException e) {
+
+            // Roll back in-memory assignment
+            selectedTeam.completeIncident();
+
+            assignedTeams.remove(incidentId);
+
+            incidentStatuses.put(
+                    incidentId,
+                    previousStatus);
+
+            throw e;
+        }
     }
 
-    // Get incident status
-    public synchronized String getIncidentStatus(String incidentId) {
+    // =====================================================
+    // INCIDENT STATUS MANAGEMENT
+    // =====================================================
 
-        return incidentStatuses.get(incidentId);
-    }
-
-    // Get assigned rescue team
-    public synchronized Rescueteam getAssignedTeam(String incidentId) {
-
-        return assignedTeams.get(incidentId);
-    }
-
-    // Update incident status
     public synchronized void updateIncidentStatus(
             String incidentId,
             String newStatus) {
 
-        if (!incidentStatuses.containsKey(incidentId)) {
-            throw new IllegalArgumentException("Incident not found");
+        if (incidentId == null || incidentId.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Incident ID is required");
         }
 
         if (newStatus == null || newStatus.trim().isEmpty()) {
-            throw new IllegalArgumentException("Status cannot be empty");
+            throw new IllegalArgumentException(
+                    "Incident status is required");
         }
 
-        String currentStatus = incidentStatuses.get(incidentId);
+        if (!incidentStatuses.containsKey(incidentId)) {
+            throw new IllegalArgumentException(
+                    "Incident not found: " + incidentId);
+        }
 
-        // Release team workload when incident is completed
-        if (newStatus.equalsIgnoreCase("Completed")
-                && !currentStatus.equalsIgnoreCase("Completed")) {
+        String status = newStatus.trim();
 
-            Rescueteam team = assignedTeams.get(incidentId);
+        boolean validStatus =
+                status.equalsIgnoreCase("Pending Assignment")
+                        || status.equalsIgnoreCase("Assigned")
+                        || status.equalsIgnoreCase("In Progress")
+                        || status.equalsIgnoreCase("Completed");
 
-            if (team != null) {
-                team.completeIncident();
+        if (!validStatus) {
+            throw new IllegalArgumentException(
+                    "Invalid incident status");
+        }
+
+        String previousStatus = incidentStatuses.get(incidentId);
+
+        if (previousStatus.equalsIgnoreCase("Completed")) {
+            throw new IllegalStateException(
+                    "Completed incidents cannot be updated");
+        }
+
+        if (status.equalsIgnoreCase("Assigned")
+                || status.equalsIgnoreCase("In Progress")
+                || status.equalsIgnoreCase("Completed")) {
+
+            if (!assignedTeams.containsKey(incidentId)) {
+                throw new IllegalStateException(
+                        "A rescue team must be assigned first");
             }
         }
 
-        incidentStatuses.put(incidentId, newStatus);
+        Rescueteam assignedTeam = assignedTeams.get(incidentId);
 
-        //save updated statuses
-        fileManager.saveStatuses(incidentStatuses);
+        // Release workload when incident is completed
+        if (status.equalsIgnoreCase("Completed")
+                && !previousStatus.equalsIgnoreCase("Completed")) {
+
+            assignedTeam.completeIncident();
+        }
+
+        incidentStatuses.put(incidentId, status);
+
+        try {
+
+            fileManager.saveStatuses(incidentStatuses);
+            fileManager.saveTeams(teams);
+
+        } catch (RuntimeException e) {
+
+            // Restore previous workload and status
+            if (status.equalsIgnoreCase("Completed")
+                    && assignedTeam != null) {
+
+                assignedTeam.assignIncident();
+            }
+
+            incidentStatuses.put(incidentId, previousStatus);
+
+            throw e;
+        }
     }
 
-    // Get pending incidents
+    // =====================================================
+    // SEARCH AND RETRIEVAL
+    // =====================================================
+
+    private RescueIncident findIncidentById(String incidentId) {
+
+        if (incidentId == null) {
+            return null;
+        }
+
+        for (RescueIncident incident : incidents) {
+
+            if (incident.getIncidentId()
+                    .equalsIgnoreCase(incidentId)) {
+
+                return incident;
+            }
+        }
+
+        return null;
+    }
+
+    private Rescueteam findTeamById(String teamId) {
+
+        if (teamId == null) {
+            return null;
+        }
+
+        for (Rescueteam team : teams) {
+
+            if (team.getTeamId().equalsIgnoreCase(teamId)) {
+                return team;
+            }
+        }
+
+        return null;
+    }
+
+    public synchronized List<RescueIncident> getAllIncidents() {
+        return new ArrayList<>(incidents);
+    }
+
+    public synchronized List<Rescueteam> getAllTeams() {
+        return new ArrayList<>(teams);
+    }
+
+    public synchronized String getIncidentPriority(String incidentId) {
+        return incidentPriorities.get(incidentId);
+    }
+
+    public synchronized String getIncidentStatus(String incidentId) {
+        return incidentStatuses.get(incidentId);
+    }
+
+    public synchronized Rescueteam getAssignedTeam(String incidentId) {
+        return assignedTeams.get(incidentId);
+    }
+
     public synchronized List<RescueIncident> getPendingIncidents() {
 
-        List<RescueIncident> pendingIncidents = new ArrayList<>();
+        List<RescueIncident> pending = new ArrayList<>();
 
         for (RescueIncident incident : incidents) {
 
-            String status = incidentStatuses.get(
-                    incident.getIncidentId()
-            );
+            String status =
+                    incidentStatuses.get(incident.getIncidentId());
 
-            if ("Pending Assignment".equals(status)) {
-                pendingIncidents.add(incident);
+            if ("Pending Assignment".equalsIgnoreCase(status)) {
+                pending.add(incident);
             }
         }
 
-        return pendingIncidents;
+        return pending;
     }
 
-    // Generate pending incident report
-    public synchronized void generatePendingReport(String outputFile) {
+    // Return incidents ordered by priority
+    public synchronized List<RescueIncident> getIncidentsByPriority() {
+
+        List<RescueIncident> sorted = new ArrayList<>(incidents);
+
+        sorted.sort((first, second) -> {
+
+            return Integer.compare(
+                    getPriorityValue(
+                            incidentPriorities.get(first.getIncidentId())),
+                    getPriorityValue(
+                            incidentPriorities.get(second.getIncidentId()))
+            );
+        });
+
+        return sorted;
+    }
+
+    private int getPriorityValue(String priority) {
+
+        if (priority == null) {
+            return 4;
+        }
+
+        switch (priority.toLowerCase()) {
+
+            case "critical":
+                return 1;
+
+            case "high":
+                return 2;
+
+            case "medium":
+                return 3;
+
+            case "low":
+                return 4;
+
+            default:
+                return 5;
+        }
+    }
+
+    // =====================================================
+    // FILE PERSISTENCE
+    // =====================================================
+
+    private void saveAssignmentRecords() {
+
+        Map<String, String> assignments = new HashMap<>();
+
+        for (Map.Entry<String, Rescueteam> entry :
+                assignedTeams.entrySet()) {
+
+            assignments.put(
+                    entry.getKey(),
+                    entry.getValue().getTeamId());
+        }
+
+        fileManager.saveAssignments(assignments);
+    }
+
+    // =====================================================
+    // REPORT GENERATION
+    // =====================================================
+
+    public synchronized void generatePendingReport(
+            String outputFile) {
 
         fileManager.generatePendingReport(
-                getPendingIncidents(),
+                incidents,
                 incidentStatuses,
-                outputFile
-        );
+                outputFile);
     }
 
-    // Generate completed incident report
-    public synchronized void generateCompletedReport(String outputFile) {
-
-        List<RescueIncident> completedIncidents = new ArrayList<>();
-
-        for (RescueIncident incident : incidents) {
-
-            String status = incidentStatuses.get(
-                    incident.getIncidentId()
-            );
-
-            if ("Completed".equalsIgnoreCase(status)) {
-                completedIncidents.add(incident);
-            }
-        }
+    public synchronized void generateCompletedReport(
+            String outputFile) {
 
         fileManager.generateCompletedReport(
-                completedIncidents,
+                incidents,
                 incidentStatuses,
-                outputFile
-        );
+                outputFile);
     }
 }

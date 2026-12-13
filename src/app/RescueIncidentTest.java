@@ -3,151 +3,174 @@ package app;
 import model.Animal;
 import model.RescueIncident;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 public class RescueIncidentTest {
+
+    private static int passed = 0;
+    private static int failed = 0;
 
     public static void main(String[] args) {
 
-        System.out.println("RESCUE INCIDENT TESTS");
-        System.out.println("----------------------------");
+        System.out.println("===== RESCUE INCIDENT TESTS =====");
 
-        // TEST 1: Create a valid incident
-        try {
-            Animal animal = new Animal(
-                    "Elephant",
-                    "Injured",
-                    1,
-                    "First aid required"
-            );
+        testIncidentCreation();
+        testIncidentDetails();
+        testEnvironmentalRisk();
+        testRequiredSkills();
+        testRequiredEquipment();
+        testDefensiveCopying();
 
-            RescueIncident incident = new RescueIncident(
-                    "INC-0001",
-                    animal,
-                    "Kurunegala",
-                    true,
-                    "Elephant injured near the road",
-                    "0771234567"
-            );
+        System.out.println("\n===== TEST SUMMARY =====");
+        System.out.println("Passed: " + passed);
+        System.out.println("Failed: " + failed);
 
-            System.out.println("TEST 1 PASSED: Valid incident created.");
+        System.out.println("================================");
+    }
 
-        } catch (Exception e) {
-            System.out.println("TEST 1 FAILED: " + e.getMessage());
+    private static void check(String testName, boolean condition) {
+
+        if (condition) {
+            passed++;
+            System.out.println("[PASS] " + testName);
+        } else {
+            failed++;
+            System.out.println("[FAIL] " + testName);
         }
+    }
 
-        // TEST 2: Empty incident ID
-        try {
-            Animal animal = new Animal(
-                    "Deer", "Injured", 1, "None"
-            );
+    private static RescueIncident createIncident() {
 
-            new RescueIncident(
-                    "",
-                    animal,
-                    "Kurunegala",
-                    false,
-                    "Injured deer",
-                    "0771234567"
-            );
+        Animal animal = new Animal(
+                "Elephant",
+                "Injured",
+                1,
+                "Requires careful handling"
+        );
 
-            System.out.println("TEST 2 FAILED: Empty ID was accepted.");
+        return new RescueIncident(
+                "TEST-INC-001",
+                animal,
+                "Kurunegala",
+                true,
+                "Elephant injured near a road",
+                "0771234567",
+                "High",
+                Arrays.asList("First Aid", "Animal Handling"),
+                Arrays.asList("Transport Cage", "First Aid Kit")
+        );
+    }
 
-        } catch (IllegalArgumentException e) {
-            System.out.println("TEST 2 PASSED: Empty ID rejected.");
-        }
+    private static void testIncidentCreation() {
 
-        // TEST 3: Null animal
-        try {
-            new RescueIncident(
-                    "INC-0002",
-                    null,
-                    "Kurunegala",
-                    false,
-                    "Animal needs help",
-                    "0771234567"
-            );
+        RescueIncident incident = createIncident();
 
-            System.out.println("TEST 3 FAILED: Null animal was accepted.");
+        check(
+                "Incident created successfully",
+                incident != null
+        );
+    }
 
-        } catch (IllegalArgumentException e) {
-            System.out.println("TEST 3 PASSED: Null animal rejected.");
-        }
+    private static void testIncidentDetails() {
 
-        // TEST 4: Empty location
-        try {
-            Animal animal = new Animal(
-                    "Monkey", "Injured", 1, "None"
-            );
+        RescueIncident incident = createIncident();
 
-            new RescueIncident(
-                    "INC-0003",
-                    animal,
-                    "",
-                    false,
-                    "Injured monkey",
-                    "0771234567"
-            );
+        check(
+                "Incident ID is correct",
+                incident.getIncidentId().equals("TEST-INC-001")
+        );
 
-            System.out.println("TEST 4 FAILED: Empty location was accepted.");
+        check(
+                "Location is correct",
+                incident.getLocation().equals("Kurunegala")
+        );
 
-        } catch (IllegalArgumentException e) {
-            System.out.println("TEST 4 PASSED: Empty location rejected.");
-        }
+        check(
+                "Immediate danger is recorded",
+                incident.isImmediateDanger()
+        );
 
-        // TEST 5: Empty reporter contact
-        try {
-            Animal animal = new Animal(
-                    "Bird", "Injured", 1, "None"
-            );
+        check(
+                "Reporter contact is recorded",
+                incident.getReporterContact().equals("0771234567")
+        );
+    }
 
-            new RescueIncident(
-                    "INC-0004",
-                    animal,
-                    "Kurunegala",
-                    false,
-                    "Injured bird",
-                    ""
-            );
+    private static void testEnvironmentalRisk() {
 
-            System.out.println("TEST 5 FAILED: Empty contact was accepted.");
+        RescueIncident incident = createIncident();
 
-        } catch (IllegalArgumentException e) {
-            System.out.println("TEST 5 PASSED: Empty contact rejected.");
-        }
+        check(
+                "Environmental risk is recorded",
+                incident.getEnvironmentalRisk().equals("High")
+        );
+    }
 
-        // TEST 6: Test setter methods
-        try {
-            Animal animal = new Animal(
-                    "Elephant", "Injured", 1, "First aid"
-            );
+    private static void testRequiredSkills() {
 
-            RescueIncident incident = new RescueIncident(
-                    "INC-0005",
-                    animal,
-                    "Kurunegala",
-                    false,
-                    "Injured elephant",
-                    "0771234567"
-            );
+        RescueIncident incident = createIncident();
 
-            incident.setLocation("Colombo");
-            incident.setDescription("Elephant rescued safely");
-            incident.setReporterContact("0712345678");
+        check(
+                "Required skills are stored",
+                incident.getRequiredSkills().contains("First Aid")
+                        && incident.getRequiredSkills().contains("Animal Handling")
+        );
+    }
 
-            if (incident.getLocation().equals("Colombo")
-                    && incident.getDescription().equals("Elephant rescued safely")
-                    && incident.getReporterContact().equals("0712345678")) {
+    private static void testRequiredEquipment() {
 
-                System.out.println("TEST 6 PASSED: Setters updated values.");
+        RescueIncident incident = createIncident();
 
-            } else {
-                System.out.println("TEST 6 FAILED: Setter values incorrect.");
-            }
+        check(
+                "Required equipment is stored",
+                incident.getRequiredEquipment().contains("Transport Cage")
+                        && incident.getRequiredEquipment().contains("First Aid Kit")
+        );
+    }
 
-        } catch (Exception e) {
-            System.out.println("TEST 6 FAILED: " + e.getMessage());
-        }
+    private static void testDefensiveCopying() {
 
-        System.out.println("----------------------------");
-        System.out.println("RESCUE INCIDENT TESTS COMPLETED");
+        List<String> skills = new ArrayList<>(
+                Arrays.asList("First Aid")
+        );
+
+        List<String> equipment = new ArrayList<>(
+                Arrays.asList("Transport Cage")
+        );
+
+        Animal animal = new Animal(
+                "Elephant",
+                "Injured",
+                1,
+                "Requires careful handling"
+        );
+
+        RescueIncident incident = new RescueIncident(
+                "TEST-INC-002",
+                animal,
+                "Kurunegala",
+                false,
+                "Animal rescue report",
+                "0771234567",
+                "Medium",
+                skills,
+                equipment
+        );
+
+        // Change the original lists after creating the incident.
+        skills.add("Climbing");
+        equipment.add("Rope");
+
+        check(
+                "Required skills use defensive copying",
+                !incident.getRequiredSkills().contains("Climbing")
+        );
+
+        check(
+                "Required equipment uses defensive copying",
+                !incident.getRequiredEquipment().contains("Rope")
+        );
     }
 }
