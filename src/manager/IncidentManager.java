@@ -5,6 +5,9 @@ import model.Rescueteam;
 import service.PriorityCalculator;
 import service.TeamMatcher;
 import persistence.FileManager;
+import report.AbstractReport;
+import report.PendingReport;
+import report.CompletedReport;
 import model.RescueIncident;
 
 import java.util.ArrayList;
@@ -28,6 +31,8 @@ public class IncidentManager {
     private final TeamMatcher teamMatcher;
     private final AtomicInteger incidentCounter;
     private final FileManager fileManager;
+    private final AbstractReport pendingReport;
+    private final AbstractReport completedReport;
 
     // Constructor
     public IncidentManager(List<Rescueteam> initialTeams) {
@@ -49,6 +54,8 @@ public class IncidentManager {
 
         incidentCounter = new AtomicInteger(1);
         fileManager = new FileManager();
+        pendingReport = new PendingReport();
+        completedReport = new CompletedReport();
 
         // Load previously saved teams
         List<Rescueteam> savedTeams = fileManager.loadTeams();
@@ -275,9 +282,16 @@ public class IncidentManager {
                 requiredSkills,
                 requiredEquipment);
 
+        /*
+         * Priority calculation happens outside the synchronized block.
+         * Multiple worker threads can calculate priorities concurrently.
+         */
         String priority =
                 priorityCalculator.calculatePriority(incident);
 
+        /*
+         * Only the shared data updates and file operations are synchronized.
+         */
         synchronized (this) {
 
             incidents.add(incident);
@@ -343,6 +357,9 @@ public class IncidentManager {
 
     /*
      * Find suitable teams for an incident.
+     *
+     * First, take a safe snapshot of the incident and teams.
+     * Then perform matching outside the synchronized block.
      */
     public List<Rescueteam> findSuitableTeams(String incidentId) {
 
@@ -691,18 +708,14 @@ public class IncidentManager {
     public synchronized void generatePendingReport(
             String outputFile) {
 
-        fileManager.generatePendingReport(
-                incidents,
-                incidentStatuses,
-                outputFile);
+        pendingReport.generate(
+                fileManager, incidents, incidentStatuses, outputFile);
     }
 
     public synchronized void generateCompletedReport(
             String outputFile) {
 
-        fileManager.generateCompletedReport(
-                incidents,
-                incidentStatuses,
-                outputFile);
+        completedReport.generate(
+                fileManager, incidents, incidentStatuses, outputFile);
     }
 }
