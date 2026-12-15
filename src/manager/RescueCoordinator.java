@@ -29,7 +29,7 @@ public class RescueCoordinator implements AutoCloseable {
     }
 
     // ==========================================
-    // 1. INCIDENT REPORTING
+    // INCIDENT REPORTING
     // ==========================================
 
     // Report incident using default environmental risk
@@ -156,7 +156,7 @@ public class RescueCoordinator implements AutoCloseable {
     }
 
     // ==========================================
-    // 2. PRIORITY CALCULATION
+    // PRIORITY CALCULATION
     // ==========================================
 
     public CompletableFuture<Map<String, String>>
@@ -207,7 +207,7 @@ public class RescueCoordinator implements AutoCloseable {
     }
 
     // ==========================================
-    // 3. RESCUE TEAM SEARCHING
+    // RESCUE TEAM SEARCHING
     // ==========================================
 
     public CompletableFuture<List<Rescueteam>>
@@ -263,7 +263,7 @@ public class RescueCoordinator implements AutoCloseable {
     }
 
     // ==========================================
-    // 4. RESCUE TEAM MANAGEMENT
+    //  RESCUE TEAM MANAGEMENT
     // ==========================================
 
     // Register a new rescue team
@@ -285,7 +285,7 @@ public class RescueCoordinator implements AutoCloseable {
     }
 
     // ==========================================
-    // 5. INCIDENT INFORMATION
+    // INCIDENT INFORMATION
     // ==========================================
 
     public List<RescueIncident> getAllIncidents() {
@@ -333,7 +333,7 @@ public class RescueCoordinator implements AutoCloseable {
     }
 
     // ==========================================
-    // 6. REPORT GENERATION
+    // REPORT GENERATION
     // ==========================================
 
     public void generatePendingReport(String outputFile) {
@@ -347,7 +347,7 @@ public class RescueCoordinator implements AutoCloseable {
     }
 
     // ==========================================
-    // 7. THREAD MANAGEMENT
+    // THREAD MANAGEMENT
     // ==========================================
 
     public void shutdown() {

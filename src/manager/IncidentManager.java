@@ -275,16 +275,9 @@ public class IncidentManager {
                 requiredSkills,
                 requiredEquipment);
 
-        /*
-         * Priority calculation happens outside the synchronized block.
-         * Multiple worker threads can calculate priorities concurrently.
-         */
         String priority =
                 priorityCalculator.calculatePriority(incident);
 
-        /*
-         * Only the shared data updates and file operations are synchronized.
-         */
         synchronized (this) {
 
             incidents.add(incident);
@@ -350,9 +343,6 @@ public class IncidentManager {
 
     /*
      * Find suitable teams for an incident.
-     *
-     * First, take a safe snapshot of the incident and teams.
-     * Then perform matching outside the synchronized block.
      */
     public List<Rescueteam> findSuitableTeams(String incidentId) {
 

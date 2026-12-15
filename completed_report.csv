@@ -22,3 +22,5 @@ Incident ID,Animal,Condition,Number,Location,Immediate Danger,Environmental Risk
 "INC-0035","Elephant","Injured","2","Kurunegala","false","Low","0771234567","",""
 "INC-0044","Elephant","Injured","1","Kurunegala","false","Low","0771234567","First Aid",""
 "INC-0045","Elephant","Injured","2","Kurunegala","false","Low","0771234567","",""
+"INC-0062","Elephant","Injured","1","Kurunegala","false","Low","0771234567","First Aid",""
+"INC-0071","Elephant","Injured","2","Kurunegala","false","Low","0771234567","",""

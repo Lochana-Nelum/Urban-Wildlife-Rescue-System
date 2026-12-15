@@ -19,9 +19,7 @@ public class TeamMatcher {
      * 4. Team availability
      * 5. Current workload
      *
-     * IMPORTANT:
-     * This method only recommends teams.
-     * It does not assign incidents or change team workloads.
+     * This method only for teams.
      *
      * @return Ranked list of suitable teams.
      */
